@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/gabrielpgava/cloudrun-weather-fullcycle/internal/city"
+	"github.com/gabrielpgava/weather-telemetry-fullcycle/internal/city"
 )
 
 type weatherHandler struct {

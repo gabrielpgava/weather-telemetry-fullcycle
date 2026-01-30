@@ -8,8 +8,8 @@ import (
 	"io"
 	"net/http"
 
-	wheather "github.com/gabrielpgava/cloudrun-weather-fullcycle/internal/weather"
-	"github.com/gabrielpgava/cloudrun-weather-fullcycle/internal/zipcode"
+	wheather "github.com/gabrielpgava/weather-telemetry-fullcycle/internal/weather"
+	"github.com/gabrielpgava/weather-telemetry-fullcycle/internal/zipcode"
 )
 
 type Handler struct {
