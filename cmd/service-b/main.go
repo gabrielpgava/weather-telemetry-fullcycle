@@ -27,7 +27,7 @@ func main() {
 		w.Write([]byte("Welcome to Service B. Use POST /weather with {\"city\":\"Sao Paulo\"}"))
 	})
 
-	port := os.Getenv("PORT")
+	port := os.Getenv("SERVICE_B_PORT")
 	if port == "" {
 		port = "8081"
 	}

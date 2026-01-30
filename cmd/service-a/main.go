@@ -32,7 +32,7 @@ func main() {
 		w.Write([]byte("Welcome to Service A. Use POST /weather with {\"cep\":\"29902555\"}"))
 	})
 
-	port := os.Getenv("PORT")
+	port := os.Getenv("SERVICE_A_PORT")
 	if port == "" {
 		port = "8080"
 	}

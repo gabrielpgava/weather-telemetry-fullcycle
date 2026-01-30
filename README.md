@@ -39,6 +39,7 @@ go run ./cmd/service-a
 
 ## Variáveis de ambiente
 - `WHEATHERKEY`: chave da Weather API (Serviço B)
-- `PORT`: porta do serviço (Serviço A padrão 8080, Serviço B padrão 8081)
 - `SERVICE_B_URL`: URL do Serviço B (apenas Serviço A)
+- `SERVICE_A_PORT`: porta do Serviço A (padrão 8080)
+- `SERVICE_B_PORT`: porta do Serviço B (padrão 8081)
 
