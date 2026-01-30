@@ -1,4 +1,20 @@
 services:
+  otel-collector:
+    image: otel/opentelemetry-collector:0.144.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./otel-collector-config.yaml:/etc/otelcol/config.yaml:ro
+    ports:
+      - "4317:4317"
+      - "4318:4318"
+    depends_on:
+      - zipkin
+
+  zipkin:
+    image: openzipkin/zipkin
+    ports:
+      - "9411:9411"
+
   service-b:
     build:
       context: .
@@ -7,10 +23,15 @@ services:
         SERVICE: service-b
     environment:
       WHEATHERKEY: ${WHEATHERKEY}
-      PORT: 8081
-      OTEL_RESOURCE_ATTRIBUTES: ${OTEL_RESOURCE_ATTRIBUTES}
-      SERVICE_B_OTEL: ${SERVICE_B_OTEL}
-      SERVICE_B_OTEL_SERVICE_NAME: ${SERVICE_B_OTEL_SERVICE_NAME}
+      SERVICE_B_PORT: 8081
+      SERVICE_B_OTEL: "true"
+      OTEL_EXPORTER_OTLP_ENDPOINT: otel-collector:4317
+      OTEL_EXPORTER_OTLP_PROTOCOL: grpc
+      OTEL_TRACES_SAMPLER: parentbased_traceidratio
+      OTEL_TRACES_SAMPLER_ARG: "1.0"
+      OTEL_SERVICE_NAME: service-b
+    depends_on:
+      - otel-collector
     ports:
       - "8081:8081"
 
@@ -22,11 +43,15 @@ services:
         SERVICE: service-a
     environment:
       SERVICE_B_URL: http://service-b:8081/weather
-      PORT: 8080
-      OTEL_RESOURCE_ATTRIBUTES: ${OTEL_RESOURCE_ATTRIBUTES}
-      SERVICE_A_OTEL: ${SERVICE_A_OTEL}
-      SERVICE_A_OTEL_SERVICE_NAME: ${SERVICE_A_OTEL_SERVICE_NAME}
+      SERVICE_A_PORT: 8080
+      SERVICE_A_OTEL: "true"
+      OTEL_EXPORTER_OTLP_ENDPOINT: otel-collector:4317
+      OTEL_EXPORTER_OTLP_PROTOCOL: grpc
+      OTEL_TRACES_SAMPLER: parentbased_traceidratio
+      OTEL_TRACES_SAMPLER_ARG: "1.0"
+      OTEL_SERVICE_NAME: service-a
     depends_on:
       - service-b
+      - otel-collector
     ports:
       - "8080:8080"

@@ -6,11 +6,14 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strings"
 
 	localTelemetry "github.com/gabrielpgava/weather-telemetry-fullcycle/internal/telemetry"
 	weather "github.com/gabrielpgava/weather-telemetry-fullcycle/internal/weather"
 	"github.com/joho/godotenv"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 )
 
 func main() {
@@ -24,15 +27,19 @@ func main() {
 
 	var otelShutdown func(context.Context) error
 	if otelEnabled {
-		// Set up OpenTelemetry.
-		otelShutdown, err = localTelemetry.SetupOTelSDK(context.Background(), otelServiceName)
+		otelShutdown, err = localTelemetry.InitTracer(context.Background(), otelServiceName)
 		if err != nil {
 			log.Fatalf("Failed to set up OpenTelemetry: %v", err)
 		}
-		// Handle shutdown properly so nothing leaks.
 		defer func() {
 			err = errors.Join(err, otelShutdown(context.Background()))
 		}()
+
+		baseTransport := http.DefaultTransport
+		if baseTransport == nil {
+			baseTransport = http.DefaultTransport
+		}
+		http.DefaultTransport = otelhttp.NewTransport(&annotatingTransport{base: baseTransport})
 	}
 
 	httpClient := &http.Client{}
@@ -50,7 +57,7 @@ func main() {
 
 	var handler http.Handler = mux
 	if otelEnabled {
-		handler = otelhttp.NewHandler(mux, "/")
+		handler = otelhttp.NewHandler(mux, "service-b")
 	}
 
 	port := os.Getenv("SERVICE_B_PORT")
@@ -64,4 +71,24 @@ func main() {
 	if err := http.ListenAndServe(addr, handler); err != nil {
 		log.Fatalf("Service B failed to start: %v", err)
 	}
+}
+
+type annotatingTransport struct {
+	base http.RoundTripper
+}
+
+func (t *annotatingTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	span := trace.SpanFromContext(r.Context())
+	host := strings.ToLower(r.URL.Host)
+
+	switch {
+	case strings.Contains(host, "viacep.com.br"):
+		span.SetName("zipcode_lookup")
+		span.SetAttributes(attribute.String("api.name", "viacep"))
+	case strings.Contains(host, "api.weatherapi.com"):
+		span.SetName("weather_lookup")
+		span.SetAttributes(attribute.String("api.name", "weatherapi"))
+	}
+
+	return t.base.RoundTrip(r)
 }

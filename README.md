@@ -1,4 +1,4 @@
-# Cloud Run Weather Application
+# Weather Application com Telemetria
 
 ## Descrição
 Este repositório contém dois serviços em Go:
@@ -37,18 +37,30 @@ go run ./cmd/service-b
 go run ./cmd/service-a
 ```
 
+## Rodando com Docker (A + B + Collector + Zipkin)
+```bash
+docker compose up --build
+```
+
+Teste rápido:
+```bash
+curl -i -X POST http://localhost:8080/weather -H "Content-Type: application/json" -d '{"cep":"29902555"}'
+```
+
+Zipkin UI: `http://localhost:9411`
+
 ## Variáveis de ambiente
 - `WHEATHERKEY`: chave da Weather API (Serviço B)
 - `SERVICE_B_URL`: URL do Serviço B (apenas Serviço A)
 - `SERVICE_A_PORT`: porta do Serviço A (padrão 8080)
 - `SERVICE_B_PORT`: porta do Serviço B (padrão 8081)
-- `OTEL_RESOURCE_ATTRIBUTES`: atributos adicionais do recurso (ex.: `service.version=dev`)
+- `OTEL_EXPORTER_OTLP_ENDPOINT`: endpoint OTLP do collector (padrão `otel-collector:4317`)
+- `OTEL_EXPORTER_OTLP_PROTOCOL`: `grpc` (padrão) ou `http`
+- `OTEL_SERVICE_NAME`: sobrescreve o service.name (opcional)
+- `OTEL_TRACES_SAMPLER`: `parentbased_traceidratio` (padrão), `traceidratio`, `always_on`, `always_off`
+- `OTEL_TRACES_SAMPLER_ARG`: razão do sampler (padrão `1.0`)
 - `SERVICE_A_OTEL`: habilita o OpenTelemetry no Serviço A (`true`/`false`)
 - `SERVICE_B_OTEL`: habilita o OpenTelemetry no Serviço B (`true`/`false`)
 - `SERVICE_A_OTEL_SERVICE_NAME`: nome do serviço OTEL do Serviço A (ex.: `service-a`)
 - `SERVICE_B_OTEL_SERVICE_NAME`: nome do serviço OTEL do Serviço B (ex.: `service-b`)
-
-## OpenTelemetry
-- A instrumentação HTTP usa `otelhttp` e exporta traces, métricas e logs via stdout.
-- Para diferenciar os serviços, defina `SERVICE_A_OTEL_SERVICE_NAME` e `SERVICE_B_OTEL_SERVICE_NAME`.
 

@@ -3,12 +3,14 @@ package localTelemetry
 import (
 	"context"
 	"errors"
+	"os"
+	"strings"
 	"time"
 
 	"go.opentelemetry.io/otel"
-	"go.opentelemetry.io/otel/exporters/stdout/stdoutlog"
-	"go.opentelemetry.io/otel/exporters/stdout/stdoutmetric"
-	"go.opentelemetry.io/otel/exporters/stdout/stdouttrace"
+	"go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc"
+	"go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc"
+	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc"
 	"go.opentelemetry.io/otel/log/global"
 	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/sdk/log"
@@ -52,7 +54,7 @@ func SetupOTelSDK(ctx context.Context, serviceName string) (func(context.Context
 	}
 
 	// Set up trace provider.
-	tracerProvider, err := newTracerProvider(res)
+	tracerProvider, err := newTracerProvider(ctx, res)
 	if err != nil {
 		handleErr(err)
 		return shutdown, err
@@ -61,7 +63,7 @@ func SetupOTelSDK(ctx context.Context, serviceName string) (func(context.Context
 	otel.SetTracerProvider(tracerProvider)
 
 	// Set up meter provider.
-	meterProvider, err := newMeterProvider(res)
+	meterProvider, err := newMeterProvider(ctx, res)
 	if err != nil {
 		handleErr(err)
 		return shutdown, err
@@ -70,7 +72,7 @@ func SetupOTelSDK(ctx context.Context, serviceName string) (func(context.Context
 	otel.SetMeterProvider(meterProvider)
 
 	// Set up logger provider.
-	loggerProvider, err := newLoggerProvider(res)
+	loggerProvider, err := newLoggerProvider(ctx, res)
 	if err != nil {
 		handleErr(err)
 		return shutdown, err
@@ -101,23 +103,22 @@ func newResource(ctx context.Context, serviceName string) (*resource.Resource, e
 	)
 }
 
-func newTracerProvider(res *resource.Resource) (*trace.TracerProvider, error) {
-	traceExporter, err := stdouttrace.New(stdouttrace.WithPrettyPrint())
+func newTracerProvider(ctx context.Context, res *resource.Resource) (*trace.TracerProvider, error) {
+	traceExporter, err := otlptracegrpc.New(ctx, otlpClientOptions()...)
 	if err != nil {
 		return nil, err
 	}
 
 	tracerProvider := trace.NewTracerProvider(
 		trace.WithBatcher(traceExporter,
-			// Default is 5s. Set to 1s for demonstrative purposes.
 			trace.WithBatchTimeout(time.Second)),
 		trace.WithResource(res),
 	)
 	return tracerProvider, nil
 }
 
-func newMeterProvider(res *resource.Resource) (*metric.MeterProvider, error) {
-	metricExporter, err := stdoutmetric.New(stdoutmetric.WithPrettyPrint())
+func newMeterProvider(ctx context.Context, res *resource.Resource) (*metric.MeterProvider, error) {
+	metricExporter, err := otlpmetricgrpc.New(ctx, otlpMetricClientOptions()...)
 	if err != nil {
 		return nil, err
 	}
@@ -125,14 +126,13 @@ func newMeterProvider(res *resource.Resource) (*metric.MeterProvider, error) {
 	meterProvider := metric.NewMeterProvider(
 		metric.WithResource(res),
 		metric.WithReader(metric.NewPeriodicReader(metricExporter,
-			// Default is 1m. Set to 3s for demonstrative purposes.
-			metric.WithInterval(3*time.Second))),
+			metric.WithInterval(time.Second))),
 	)
 	return meterProvider, nil
 }
 
-func newLoggerProvider(res *resource.Resource) (*log.LoggerProvider, error) {
-	logExporter, err := stdoutlog.New(stdoutlog.WithPrettyPrint())
+func newLoggerProvider(ctx context.Context, res *resource.Resource) (*log.LoggerProvider, error) {
+	logExporter, err := otlploggrpc.New(ctx, otlpLogClientOptions()...)
 	if err != nil {
 		return nil, err
 	}
@@ -142,4 +142,45 @@ func newLoggerProvider(res *resource.Resource) (*log.LoggerProvider, error) {
 		log.WithProcessor(log.NewBatchProcessor(logExporter)),
 	)
 	return loggerProvider, nil
+}
+
+func otlpClientEndpoint() (string, bool) {
+	endpoint := strings.TrimSpace(os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"))
+	if endpoint == "" {
+		endpoint = "localhost:4317"
+	}
+
+	insecure := strings.EqualFold(os.Getenv("OTEL_EXPORTER_OTLP_INSECURE"), "true")
+	if endpoint == "localhost:4317" || endpoint == "127.0.0.1:4317" {
+		insecure = true
+	}
+
+	return endpoint, insecure
+}
+
+func otlpClientOptions() []otlptracegrpc.Option {
+	endpoint, insecure := otlpClientEndpoint()
+	opts := []otlptracegrpc.Option{otlptracegrpc.WithEndpoint(endpoint)}
+	if insecure {
+		opts = append(opts, otlptracegrpc.WithInsecure())
+	}
+	return opts
+}
+
+func otlpMetricClientOptions() []otlpmetricgrpc.Option {
+	endpoint, insecure := otlpClientEndpoint()
+	opts := []otlpmetricgrpc.Option{otlpmetricgrpc.WithEndpoint(endpoint)}
+	if insecure {
+		opts = append(opts, otlpmetricgrpc.WithInsecure())
+	}
+	return opts
+}
+
+func otlpLogClientOptions() []otlploggrpc.Option {
+	endpoint, insecure := otlpClientEndpoint()
+	opts := []otlploggrpc.Option{otlploggrpc.WithEndpoint(endpoint)}
+	if insecure {
+		opts = append(opts, otlploggrpc.WithInsecure())
+	}
+	return opts
 }
