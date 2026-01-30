@@ -10,7 +10,7 @@ Content-Type: application/json
 POST http://localhost:8081/weather
 Content-Type: application/json
 
-{ "cep": "88801000" }
+{ "city": "Criciuma" }
 
 
 ### CEP invalido

@@ -2,8 +2,9 @@ FROM golang:latest AS builder
 
 WORKDIR /app
 COPY . .
+
 ARG SERVICE=service-b
-RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o weather_app ./cmd/$SERVICE
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o weather_app ./cmd/${SERVICE}
 
 FROM scratch
 WORKDIR /app

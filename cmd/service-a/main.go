@@ -6,6 +6,7 @@ import (
 	"os"
 
 	"github.com/gabrielpgava/cloudrun-weather-fullcycle/internal/input"
+	wheather "github.com/gabrielpgava/cloudrun-weather-fullcycle/internal/weather"
 	"github.com/joho/godotenv"
 )
 
@@ -21,7 +22,9 @@ func main() {
 	}
 
 	httpClient := &http.Client{}
-	handler := input.NewHandler(httpClient, serviceBURL)
+	repository := wheather.NewWeatherRepository(httpClient)
+	cepResolver := wheather.NewCEPResolver(repository)
+	handler := input.NewHandler(httpClient, serviceBURL, cepResolver)
 
 	http.Handle("/weather", handler)
 	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {

@@ -3,22 +3,26 @@ package input
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 
+	wheather "github.com/gabrielpgava/cloudrun-weather-fullcycle/internal/weather"
 	"github.com/gabrielpgava/cloudrun-weather-fullcycle/internal/zipcode"
 )
 
 type Handler struct {
 	client      *http.Client
 	serviceBURL string
+	cepResolver wheather.CEPResolver
 }
 
-func NewHandler(client *http.Client, serviceBURL string) *Handler {
+func NewHandler(client *http.Client, serviceBURL string, cepResolver wheather.CEPResolver) *Handler {
 	return &Handler{
 		client:      client,
 		serviceBURL: serviceBURL,
+		cepResolver: cepResolver,
 	}
 }
 
@@ -38,7 +42,20 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	payload, err := json.Marshal(map[string]string{"cep": cep})
+	cityName, err := h.cepResolver.GetCityByCep(cep)
+	if err != nil {
+		w.Header().Set("Content-Type", "application/json")
+		if errors.Is(err, wheather.ErrCepNotFound) {
+			w.WriteHeader(http.StatusNotFound)
+			json.NewEncoder(w).Encode(map[string]string{"message": "can not find zipcode"})
+			return
+		}
+		w.WriteHeader(http.StatusInternalServerError)
+		json.NewEncoder(w).Encode(map[string]string{"message": "error resolving zipcode"})
+		return
+	}
+
+	payload, err := json.Marshal(map[string]string{"city": cityName})
 	if err != nil {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusInternalServerError)

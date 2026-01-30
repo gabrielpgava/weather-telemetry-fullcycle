@@ -2,23 +2,29 @@
 
 ## Descrição
 Este repositório contém dois serviços em Go:
-- **Serviço A**: recebe o input do CEP via POST, valida e encaminha para o Serviço B.
-- **Serviço B**: orquestra a consulta do CEP e retorna cidade + temperaturas.
+- **Serviço A**: recebe o input do CEP via POST, valida, resolve a cidade e encaminha para o Serviço B.
+- **Serviço B**: recebe a cidade e retorna as temperaturas.
 
 ## Formato do Request
-Os requests devem ser feitos via **POST** no endpoint `/weather` com o body:
+Os requests devem ser feitos via **POST** no endpoint `/weather`.
+### Serviço A (input)
+- Valida o CEP (string com 8 dígitos).
+- Resolve o CEP para cidade e encaminha para o Serviço B via HTTP.
+- URL padrão do Serviço B: `http://localhost:8081/weather` (configurável via `SERVICE_B_URL`).
+
+Body esperado no Serviço A:
 ```json
 { "cep": "29902555" }
 ```
 
-### Serviço A (input)
-- Valida o CEP (string com 8 dígitos).
-- Encaminha para o Serviço B via HTTP.
-- URL padrão do Serviço B: `http://localhost:8081/weather` (configurável via `SERVICE_B_URL`).
-
 ### Serviço B (orquestração)
-- Resolve o CEP para a cidade.
+- Recebe o nome da cidade.
 - Busca a temperatura e retorna Celsius, Fahrenheit e Kelvin.
+
+Body esperado no Serviço B:
+```json
+{ "city": "Sao Paulo" }
+```
 
 ## Rodando localmente
 ### Serviço B

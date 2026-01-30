@@ -18,14 +18,13 @@ func main() {
 	httpClient := &http.Client{}
 	repository := weather.NewWeatherRepository(httpClient)
 	weatherService := weather.NewWeatherUseCase(repository)
-	cepResolver := weather.NewCEPResolver(repository)
 
-	handler := weather.NewWeatherHandler(weatherService, cepResolver)
+	handler := weather.NewWeatherHandler(weatherService)
 	http.Handle("/weather", handler)
 
 	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
-		w.Write([]byte("Welcome to Service B. Use POST /weather with {\"cep\":\"29902555\"}"))
+		w.Write([]byte("Welcome to Service B. Use POST /weather with {\"city\":\"Sao Paulo\"}"))
 	})
 
 	port := os.Getenv("PORT")

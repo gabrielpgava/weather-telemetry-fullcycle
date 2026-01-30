@@ -1,0 +1,26 @@
+services:
+  service-b:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE: service-b
+    environment:
+      WHEATHERKEY: ${WHEATHERKEY}
+      PORT: 8081
+    ports:
+      - "8081:8081"
+
+  service-a:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE: service-a
+    environment:
+      SERVICE_B_URL: http://service-b:8081/weather
+      PORT: 8080
+    depends_on:
+      - service-b
+    ports:
+      - "8080:8080"

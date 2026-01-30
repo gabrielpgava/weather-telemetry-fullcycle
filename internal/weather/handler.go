@@ -2,22 +2,19 @@ package wheather
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 
-	"github.com/gabrielpgava/cloudrun-weather-fullcycle/internal/zipcode"
+	"github.com/gabrielpgava/cloudrun-weather-fullcycle/internal/city"
 )
 
 type weatherHandler struct {
 	weatherService WeatherService
-	cepResolver    CEPResolver
 }
 
-func NewWeatherHandler(weatherService WeatherService, cepResolver CEPResolver) *weatherHandler {
+func NewWeatherHandler(weatherService WeatherService) *weatherHandler {
 	return &weatherHandler{
 		weatherService: weatherService,
-		cepResolver:    cepResolver,
 	}
 }
 
@@ -29,26 +26,12 @@ func (h *weatherHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	cep, err := zipcode.ParseCEP(r.Body)
+	cityName, err := city.ParseCity(r.Body)
 	if err != nil {
-		fmt.Println("Invalid CEP:", err)
+		fmt.Println("Invalid city:", err)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusUnprocessableEntity)
-		json.NewEncoder(w).Encode(map[string]string{"message": "invalid zipcode"})
-		return
-	}
-
-	cityName, err := h.cepResolver.GetCityByCep(cep)
-	if err != nil {
-		fmt.Println("Error resolving CEP:", err)
-		w.Header().Set("Content-Type", "application/json")
-		if errors.Is(err, ErrCepNotFound) {
-			w.WriteHeader(http.StatusNotFound)
-			json.NewEncoder(w).Encode(map[string]string{"message": "can not find zipcode"})
-			return
-		}
-		w.WriteHeader(http.StatusInternalServerError)
-		json.NewEncoder(w).Encode(map[string]string{"message": "error resolving zipcode"})
+		json.NewEncoder(w).Encode(map[string]string{"message": "invalid city"})
 		return
 	}
 
