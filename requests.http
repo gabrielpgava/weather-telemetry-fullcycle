@@ -1,0 +1,20 @@
+
+## Service A -> Service B
+POST http://localhost:8080/weather
+Content-Type: application/json
+
+{ "cep": "88914000" }
+
+
+### Service B direto
+POST http://localhost:8081/weather
+Content-Type: application/json
+
+{ "cep": "88801000" }
+
+
+### CEP invalido
+POST http://localhost:8080/weather
+Content-Type: application/json
+
+{ "cep": "8880100" }
