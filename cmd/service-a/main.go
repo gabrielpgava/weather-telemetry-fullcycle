@@ -20,31 +20,31 @@ func main() {
 		log.Println("warning: .env file not found, using environment variables")
 	}
 
+	otelEnabled := os.Getenv("SERVICE_A_OTEL") == "true"
+	otelServiceName := os.Getenv("SERVICE_A_OTEL_SERVICE_NAME")
+
 	serviceBURL := os.Getenv("SERVICE_B_URL")
 	if serviceBURL == "" {
 		serviceBURL = "http://localhost:8081/weather"
 	}
 
-	// Set up OpenTelemetry.
-	otelShutdown, err := localTelemetry.SetupOTelSDK(context.Background())
-	if err != nil {
-		log.Fatalf("Failed to set up OpenTelemetry: %v", err)
+	var otelShutdown func(context.Context) error
+	if otelEnabled {
+		// Set up OpenTelemetry.
+		otelShutdown, err = localTelemetry.SetupOTelSDK(context.Background(), otelServiceName)
+		if err != nil {
+			log.Fatalf("Failed to set up OpenTelemetry: %v", err)
+		}
+		// Handle shutdown properly so nothing leaks.
+		defer func() {
+			err = errors.Join(err, otelShutdown(context.Background()))
+		}()
 	}
-	// Handle shutdown properly so nothing leaks.
-	defer func() {
-		err = errors.Join(err, otelShutdown(context.Background()))
-	}()
 
 	httpClient := &http.Client{}
 	repository := wheather.NewWeatherRepository(httpClient)
 	cepResolver := wheather.NewCEPResolver(repository)
-	handler := input.NewHandler(httpClient, serviceBURL, cepResolver)
-
-	http.Handle("/weather", handler)
-	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-		w.Write([]byte("Welcome to Service A. Use POST /weather with {\"cep\":\"29902555\"}"))
-	})
+	inputHandler := input.NewHandler(httpClient, serviceBURL, cepResolver)
 
 	port := os.Getenv("SERVICE_A_PORT")
 	if port == "" {
@@ -52,18 +52,21 @@ func main() {
 	}
 
 	mux := http.NewServeMux()
-	mux.Handle("/weather", handler)
+	mux.Handle("/weather", inputHandler)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		w.Write([]byte("Welcome to Service A. Use POST /weather with {\"cep\":\"29902555\"}"))
 	})
 
-	otelHandler := otelhttp.NewHandler(mux, "/")
+	var handler http.Handler = mux
+	if otelEnabled {
+		handler = otelhttp.NewHandler(mux, "/")
+	}
 
 	addr := ":" + port
 	log.Printf("Starting Service A on %s", addr)
 
-	if err := http.ListenAndServe(addr, otelHandler); err != nil {
+	if err := http.ListenAndServe(addr, handler); err != nil {
 		log.Fatalf("Service A failed to start: %v", err)
 	}
 }

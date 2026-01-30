@@ -42,4 +42,13 @@ go run ./cmd/service-a
 - `SERVICE_B_URL`: URL do Serviço B (apenas Serviço A)
 - `SERVICE_A_PORT`: porta do Serviço A (padrão 8080)
 - `SERVICE_B_PORT`: porta do Serviço B (padrão 8081)
+- `OTEL_RESOURCE_ATTRIBUTES`: atributos adicionais do recurso (ex.: `service.version=dev`)
+- `SERVICE_A_OTEL`: habilita o OpenTelemetry no Serviço A (`true`/`false`)
+- `SERVICE_B_OTEL`: habilita o OpenTelemetry no Serviço B (`true`/`false`)
+- `SERVICE_A_OTEL_SERVICE_NAME`: nome do serviço OTEL do Serviço A (ex.: `service-a`)
+- `SERVICE_B_OTEL_SERVICE_NAME`: nome do serviço OTEL do Serviço B (ex.: `service-b`)
+
+## OpenTelemetry
+- A instrumentação HTTP usa `otelhttp` e exporta traces, métricas e logs via stdout.
+- Para diferenciar os serviços, defina `SERVICE_A_OTEL_SERVICE_NAME` e `SERVICE_B_OTEL_SERVICE_NAME`.
 
